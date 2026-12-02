@@ -3,6 +3,8 @@ name: Deploy static content to Pages
 
 on:
   # Runs on pushes targeting the default branch
+  # ВАЖНО: убедитесь, что ветка называется "main".
+  # Если у вас "master" — замените ниже на ["master"].
   push:
     branches: ["main"]
 
@@ -36,7 +38,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
+          # Upload entire repository (статические файлы в корне)
           path: '.'
       - name: Deploy to GitHub Pages
         id: deployment
