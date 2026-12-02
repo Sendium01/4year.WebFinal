@@ -71,17 +71,17 @@
                                 <i class="fas fa-search mr-2"></i>Search Employees
                             </label>
                             <div class="relative">
-                                <input 
-                                    type="text" 
-                                    id="employeeSearchInput" 
-                                    placeholder="Search by name, position, department or email..." 
+                                <input
+                                    type="text"
+                                    id="employeeSearchInput"
+                                    placeholder="Search by name, position, department or email..."
                                     class="w-full px-4 py-2 pl-10 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 >
                                 <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
                             </div>
                             <p class="text-xs text-gray-500 mt-1" id="employeeSearchResultCount"></p>
                         </div>
-                        
+
                         <!-- Filter by Status -->
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">
@@ -156,43 +156,43 @@
                 <i class="fas fa-times text-xl"></i>
             </button>
         </div>
-        
+
         <form id="employeeForm">
             <input type="hidden" id="employeeId">
-            
+
             <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 mb-1">
                     Full Name <span class="text-red-500">*</span>
                 </label>
-                <input 
-                    type="text" 
-                    id="empName" 
-                    required 
+                <input
+                    type="text"
+                    id="empName"
+                    required
                     class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     placeholder="Enter full name"
                 >
             </div>
-            
+
             <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 mb-1">
                     Position <span class="text-red-500">*</span>
                 </label>
-                <input 
-                    type="text" 
-                    id="empPosition" 
-                    required 
+                <input
+                    type="text"
+                    id="empPosition"
+                    required
                     class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     placeholder="Enter position (e.g., Manager, Developer)"
                 >
             </div>
-            
+
             <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 mb-1">
                     Department <span class="text-red-500">*</span>
                 </label>
-                <select 
-                    id="empDepartment" 
-                    required 
+                <select
+                    id="empDepartment"
+                    required
                     class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                     <option value="">Select Department</option>
@@ -204,47 +204,47 @@
                     <option value="Operations">Operations</option>
                 </select>
             </div>
-            
+
             <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 mb-1">
                     Email <span class="text-red-500">*</span>
                 </label>
-                <input 
-                    type="email" 
-                    id="empEmail" 
-                    required 
+                <input
+                    type="email"
+                    id="empEmail"
+                    required
                     class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     placeholder="Enter email address"
                 >
             </div>
-            
+
             <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 mb-1">
                     Status <span class="text-red-500">*</span>
                 </label>
-                <select 
-                    id="empStatus" 
-                    required 
+                <select
+                    id="empStatus"
+                    required
                     class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
                 </select>
             </div>
-            
+
             <div class="flex justify-end space-x-3 pt-4 border-t">
-                <button 
-                    type="button" 
-                    onclick="closeModal('employeeModal')" 
+                <button
+                    type="button"
+                    onclick="closeModal('employeeModal')"
                     class="px-4 py-2 border rounded-lg hover:bg-gray-50 transition"
                 >
                     Cancel
                 </button>
-                <button 
-                    type="submit" 
+                <button
+                    type="submit"
                     class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
                 >
-                    <i class="fas fa-save mr-1"></i> 
+                    <i class="fas fa-save mr-1"></i>
                     <span id="employeeSubmitBtnText">Save Employee</span>
                 </button>
             </div>
@@ -273,6 +273,6 @@
     </div>
 </div>
 
-<script src="script.js"></script>
+<script src="script.js" defer></script>
 </body>
 </html>
