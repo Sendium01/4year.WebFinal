@@ -1,0 +1,39 @@
+/* Active link styling */
+.nav-link.active {
+    background-color: #1e40af;
+    border-left: 4px solid #3b82f6;
+}
+
+.nav-link.active i,
+.nav-link.active span {
+    color: white;
+}
+
+/* Hover effects */
+.nav-link:hover {
+    background-color: #374151;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #888;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #555;
+}
+
+/* Table row hover */
+tbody tr:hover {
+    background-color: #f9fafb;
+}
