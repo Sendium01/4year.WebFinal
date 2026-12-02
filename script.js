@@ -7,9 +7,9 @@ const useProductFilters = (function() {
         maxPrice: '',
         stockLevel: ''
     };
-    
+
     let subscribers = [];
-    
+
     function getFilters() { return { ...filters }; }
     function setFilter(key, value) { if (filters.hasOwnProperty(key)) { filters[key] = value; notifySubscribers(); } }
     function setAllFilters(newFilters) { filters = { ...filters, ...newFilters }; notifySubscribers(); }
@@ -49,9 +49,17 @@ const useProductFilters = (function() {
     }
     function subscribe(callback) { subscribers.push(callback); return () => { subscribers = subscribers.filter(cb => cb !== callback); }; }
     function notifySubscribers() { subscribers.forEach(callback => callback(filters)); }
-    
+
     return { getFilters, setFilter, setAllFilters, resetFilters, applyFiltersToProducts, hasActiveFilters, getActiveFiltersDescription, subscribe };
 })();
+
+// ============= SAFE localStorage HELPERS =============
+function safeGetItem(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+function safeSetItem(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) { /* ignore */ }
+}
 
 // ============= STATE MANAGEMENT =============
 let state = {
@@ -103,95 +111,97 @@ const initialEmployees = [
 
 // ============= LOAD DATA =============
 function loadData() {
-    const storedProducts = localStorage.getItem('products');
+    const storedProducts = safeGetItem('products');
     state.products = storedProducts ? JSON.parse(storedProducts) : initialProducts;
-    if (!storedProducts) localStorage.setItem('products', JSON.stringify(initialProducts));
-    
-    const storedEmployees = localStorage.getItem('employees');
+    if (!storedProducts) safeSetItem('products', JSON.stringify(initialProducts));
+
+    const storedEmployees = safeGetItem('employees');
     state.employees = storedEmployees ? JSON.parse(storedEmployees) : initialEmployees;
-    if (!storedEmployees) localStorage.setItem('employees', JSON.stringify(initialEmployees));
-    
-    const savedProductItemsPerPage = localStorage.getItem('productItemsPerPage');
+    if (!storedEmployees) safeSetItem('employees', JSON.stringify(initialEmployees));
+
+    const savedProductItemsPerPage = safeGetItem('productItemsPerPage');
     if (savedProductItemsPerPage) {
         state.productItemsPerPage = parseInt(savedProductItemsPerPage);
         const itemsPerPageSelect = document.getElementById('itemsPerPage');
         if (itemsPerPageSelect) itemsPerPageSelect.value = state.productItemsPerPage;
     }
-    
+
+    const savedEmployeeItemsPerPage = safeGetItem('employeeItemsPerPage');
+    if (savedEmployeeItemsPerPage) {
+        employeeItemsPerPage = parseInt(savedEmployeeItemsPerPage);
+        const empSelect = document.getElementById('employeeItemsPerPage');
+        if (empSelect) empSelect.value = employeeItemsPerPage;
+    }
+
     updateDashboard();
     renderAllCharts();
 }
 
 // ============= DASHBOARD ANALYTICS FUNCTIONS =============
 function updateDashboard() {
-    // Update stats cards using reduce and filter
+    // Guard: не на дашборде — выходим
+    if (!document.getElementById('totalProducts')) return;
+
     const totalProducts = state.products.length;
     const totalEmployees = state.employees.length;
     const categories = [...new Set(state.products.map(p => p.category))];
     const totalCategories = categories.length;
-    
-    // Calculate total inventory value using reduce
+
     const totalValue = state.products.reduce((sum, product) => sum + (product.price * product.stock), 0);
-    
-    // Count active employees using filter
     const activeEmployees = state.employees.filter(emp => emp.status === 'Active').length;
-    
-    // Update DOM
+
     document.getElementById('totalProducts').textContent = totalProducts;
     document.getElementById('totalEmployees').textContent = totalEmployees;
     document.getElementById('totalCategories').textContent = totalCategories;
     document.getElementById('totalValue').textContent = `$${totalValue.toLocaleString()}`;
-    document.getElementById('activeEmployees').textContent = activeEmployees;
-    
-    // Update last update time
-    const now = new Date();
-    document.getElementById('lastUpdate').textContent = `Last updated: ${now.toLocaleTimeString()}`;
+    const activeEl = document.getElementById('activeEmployees');
+    if (activeEl) activeEl.textContent = activeEmployees;
+
+    const lastUpdateEl = document.getElementById('lastUpdate');
+    if (lastUpdateEl) {
+        const now = new Date();
+        lastUpdateEl.textContent = `Last updated: ${now.toLocaleTimeString()}`;
+    }
 }
 
-// Chart 1: Products by Category (using map, reduce, filter)
+// Chart 1: Products by Category
 function getProductsByCategoryData() {
-    // Using reduce to group products by category
     const categoryCount = state.products.reduce((acc, product) => {
         acc[product.category] = (acc[product.category] || 0) + 1;
         return acc;
     }, {});
-    
+
     const categories = Object.keys(categoryCount);
     const counts = categories.map(cat => categoryCount[cat]);
-    
-    // Calculate percentages
     const total = counts.reduce((sum, count) => sum + count, 0);
-    const percentages = counts.map(count => ((count / total) * 100).toFixed(1));
-    
+    const percentages = total > 0 ? counts.map(count => ((count / total) * 100).toFixed(1)) : counts.map(() => '0.0');
+
     return { categories, counts, percentages, total };
 }
 
-// Chart 2: Employees by Department (using map, reduce, filter)
+// Chart 2: Employees by Department
 function getEmployeesByDepartmentData() {
-    // Using reduce to group employees by department
     const departmentCount = state.employees.reduce((acc, employee) => {
         acc[employee.department] = (acc[employee.department] || 0) + 1;
         return acc;
     }, {});
-    
+
     const departments = Object.keys(departmentCount);
     const counts = departments.map(dept => departmentCount[dept]);
-    
-    // Get active employees per department using filter
-    const activeByDept = departments.map(dept => 
+    const activeByDept = departments.map(dept =>
         state.employees.filter(emp => emp.department === dept && emp.status === 'Active').length
     );
-    
+
     return { departments, counts, activeByDept };
 }
 
-// Stock Distribution (using filter)
+// Stock Distribution
 function getStockDistributionData() {
     const outOfStock = state.products.filter(p => p.stock === 0).length;
     const lowStock = state.products.filter(p => p.stock > 0 && p.stock < 10).length;
     const mediumStock = state.products.filter(p => p.stock >= 10 && p.stock < 50).length;
     const highStock = state.products.filter(p => p.stock >= 50).length;
-    
+
     return {
         labels: ['Out of Stock (0)', 'Low Stock (1-9)', 'Medium Stock (10-49)', 'High Stock (50+)'],
         data: [outOfStock, lowStock, mediumStock, highStock],
@@ -199,33 +209,29 @@ function getStockDistributionData() {
     };
 }
 
-// Top 5 Products by Value (using map, sort, slice)
+// Top 5 Products by Value
 function getTopProducts() {
-    // Calculate value for each product (price * stock) and sort
     const productsWithValue = state.products.map(product => ({
         ...product,
         totalValue: product.price * product.stock
     }));
-    
-    // Sort by total value descending and take top 5
-    const topProducts = productsWithValue
+
+    return productsWithValue
         .sort((a, b) => b.totalValue - a.totalValue)
         .slice(0, 5);
-    
-    return topProducts;
 }
 
 function renderTopProductsList() {
     const container = document.getElementById('topProductsList');
     if (!container) return;
-    
+
     const topProducts = getTopProducts();
-    
+
     if (topProducts.length === 0) {
         container.innerHTML = '<p class="text-gray-500 text-center">No products found</p>';
         return;
     }
-    
+
     container.innerHTML = topProducts.map((product, index) => `
         <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
             <div class="flex items-center space-x-3">
@@ -249,21 +255,22 @@ function renderTopProductsList() {
 
 // ============= CHART RENDERING =============
 function renderCategoryChart() {
-    const ctx = document.getElementById('categoryChart')?.getContext('2d');
+    const canvas = document.getElementById('categoryChart');
+    if (!canvas || typeof Chart === 'undefined') return;
+    const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    
+
     const { categories, counts, percentages, total } = getProductsByCategoryData();
-    
-    // Destroy existing chart
+
     if (categoryChart) categoryChart.destroy();
-    
-    // Update stats text
+
     const statsDiv = document.getElementById('categoryChartStats');
     if (statsDiv) {
-        statsDiv.innerHTML = `Total: ${total} products across ${categories.length} categories | Most products: ${categories[counts.indexOf(Math.max(...counts))] || 'N/A'}`;
+        statsDiv.innerHTML = total > 0
+            ? `Total: ${total} products across ${categories.length} categories | Most products: ${categories[counts.indexOf(Math.max(...counts))] || 'N/A'}`
+            : 'No products yet';
     }
-    
-    // Create new chart based on type
+
     if (currentCategoryChartType === 'bar') {
         categoryChart = new Chart(ctx, {
             type: 'bar',
@@ -319,7 +326,7 @@ function renderCategoryChart() {
                             label: function(context) {
                                 const label = context.label || '';
                                 const value = context.raw || 0;
-                                const percentage = ((value / total) * 100).toFixed(1);
+                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
                                 return `${label}: ${value} products (${percentage}%)`;
                             }
                         }
@@ -331,20 +338,22 @@ function renderCategoryChart() {
 }
 
 function renderDepartmentChart() {
-    const ctx = document.getElementById('departmentChart')?.getContext('2d');
+    const canvas = document.getElementById('departmentChart');
+    if (!canvas || typeof Chart === 'undefined') return;
+    const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    
+
     const { departments, counts, activeByDept } = getEmployeesByDepartmentData();
     const total = counts.reduce((sum, c) => sum + c, 0);
-    
+
     if (departmentChart) departmentChart.destroy();
-    
+
     const statsDiv = document.getElementById('departmentChartStats');
     if (statsDiv) {
-        const largestDept = departments[counts.indexOf(Math.max(...counts))];
+        const largestDept = total > 0 ? departments[counts.indexOf(Math.max(...counts))] : null;
         statsDiv.innerHTML = `Total: ${total} employees across ${departments.length} departments | Largest: ${largestDept || 'N/A'}`;
     }
-    
+
     if (currentDepartmentChartType === 'bar') {
         departmentChart = new Chart(ctx, {
             type: 'bar',
@@ -398,7 +407,7 @@ function renderDepartmentChart() {
                             label: function(context) {
                                 const label = context.label || '';
                                 const value = context.raw || 0;
-                                const percentage = ((value / total) * 100).toFixed(1);
+                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
                                 return `${label}: ${value} employees (${percentage}%)`;
                             }
                         }
@@ -410,13 +419,15 @@ function renderDepartmentChart() {
 }
 
 function renderStockChart() {
-    const ctx = document.getElementById('stockChart')?.getContext('2d');
+    const canvas = document.getElementById('stockChart');
+    if (!canvas || typeof Chart === 'undefined') return;
+    const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    
+
     const { labels, data, colors } = getStockDistributionData();
-    
+
     if (stockChart) stockChart.destroy();
-    
+
     stockChart = new Chart(ctx, {
         type: 'doughnut',
         data: {
@@ -439,7 +450,7 @@ function renderStockChart() {
                             const label = context.label || '';
                             const value = context.raw || 0;
                             const total = data.reduce((a, b) => a + b, 0);
-                            const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                            const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
                             return `${label}: ${value} products (${percentage}%)`;
                         }
                     }
@@ -472,7 +483,7 @@ function refreshDashboard() {
     showNotification('Dashboard refreshed!', 'success');
 }
 
-// ============= PRODUCT FUNCTIONS (from Lab 7-12) =============
+// ============= PRODUCT FUNCTIONS =============
 function getFilteredAndSortedProducts() {
     let filtered = useProductFilters.applyFiltersToProducts(state.products);
     return filtered.sort((a, b) => {
@@ -495,7 +506,7 @@ function getPaginatedProducts() {
 }
 
 function getProductTotalPages() {
-    return Math.ceil(getFilteredAndSortedProducts().length / state.productItemsPerPage);
+    return Math.ceil(getFilteredAndSortedProducts().length / state.productItemsPerPage) || 1;
 }
 
 function sortProducts(sortField) {
@@ -531,12 +542,12 @@ function updateSortIcons() {
 
 function renderProductsTable() {
     const tbody = document.getElementById('productsTable');
-    const emptyState = document.getElementById('emptyState');
     if (!tbody) return;
-    
+    const emptyState = document.getElementById('emptyState');
+
     const paginatedProducts = getPaginatedProducts();
     const filteredCount = getFilteredAndSortedProducts().length;
-    
+
     if (filteredCount === 0) {
         if (emptyState) emptyState.classList.remove('hidden');
         tbody.innerHTML = '';
@@ -544,7 +555,7 @@ function renderProductsTable() {
         return;
     }
     if (emptyState) emptyState.classList.add('hidden');
-    
+
     tbody.innerHTML = paginatedProducts.map(product => `
         <tr class="hover:bg-gray-50 transition">
             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${product.id}</td>
@@ -566,15 +577,15 @@ function renderPagination() {
     const container = document.getElementById('paginationControls');
     const info = document.getElementById('paginationInfo');
     if (!container) return;
-    
+
     const totalItems = getFilteredAndSortedProducts().length;
     const totalPages = getProductTotalPages();
     const startItem = totalItems === 0 ? 0 : (state.productCurrentPage - 1) * state.productItemsPerPage + 1;
     const endItem = Math.min(state.productCurrentPage * state.productItemsPerPage, totalItems);
-    
+
     if (info) info.textContent = `Showing ${startItem} to ${endItem} of ${totalItems} entries`;
     if (totalPages <= 1) { container.innerHTML = ''; return; }
-    
+
     let html = `<button onclick="changePage(${state.productCurrentPage - 1})" ${state.productCurrentPage === 1 ? 'disabled' : ''} class="px-3 py-1 border rounded-lg"><i class="fas fa-chevron-left"></i></button>`;
     for (let i = 1; i <= Math.min(5, totalPages); i++) {
         html += `<button onclick="changePage(${i})" class="px-3 py-1 border rounded-lg ${i === state.productCurrentPage ? 'bg-blue-600 text-white' : 'hover:bg-gray-100'}">${i}</button>`;
@@ -585,7 +596,7 @@ function renderPagination() {
 }
 
 function changePage(page) { const totalPages = getProductTotalPages(); if (page < 1 || page > totalPages) return; state.productCurrentPage = page; renderProductsTable(); }
-function changeItemsPerPage() { const select = document.getElementById('itemsPerPage'); if (select) { state.productItemsPerPage = parseInt(select.value); state.productCurrentPage = 1; localStorage.setItem('productItemsPerPage', state.productItemsPerPage); renderProductsTable(); } }
+function changeItemsPerPage() { const select = document.getElementById('itemsPerPage'); if (select) { state.productItemsPerPage = parseInt(select.value); state.productCurrentPage = 1; safeSetItem('productItemsPerPage', state.productItemsPerPage); renderProductsTable(); } }
 
 // ============= EMPLOYEE FUNCTIONS =============
 let employeeSearchTerm = '', employeeStatusFilter = '', employeeSortBy = 'id', employeeSortOrder = 'asc', employeeCurrentPage = 1, employeeItemsPerPage = 10, employeeToDelete = null;
@@ -617,13 +628,14 @@ function getPaginatedEmployees() {
     return sorted.slice(startIndex, startIndex + employeeItemsPerPage);
 }
 
-function getEmployeeTotalPages() { return Math.ceil(getFilteredAndSortedEmployees().length / employeeItemsPerPage); }
-function sortEmployees(sortField) { if (employeeSortBy === sortField) employeeSortOrder = employeeSortOrder === 'asc' ? 'desc' : 'asc'; else { employeeSortBy = sortField; employeeSortOrder = 'asc'; } employeeCurrentPage = 1; renderEmployeesTable(); }
+function getEmployeeTotalPages() { return Math.ceil(getFilteredAndSortedEmployees().length / employeeItemsPerPage) || 1; }
+function sortEmployees(sortField) { if (employeeSortBy === sortField) employeeSortOrder = employeeSortOrder === 'asc' ? 'desc' : 'asc'; else { employeeSortBy = sortField; employeeSortOrder = 'asc'; } employeeCurrentPage = 1; updateEmployeeSortIcons(); renderEmployeesTable(); }
 function updateEmployeeSortIcons() { const icon = document.getElementById('employeeNameSortIcon'); if (icon) icon.innerHTML = employeeSortBy === 'name' ? (employeeSortOrder === 'asc' ? '<i class="fas fa-arrow-up"></i>' : '<i class="fas fa-arrow-down"></i>') : ''; }
 
 function renderEmployeesTable() {
-    const tbody = document.getElementById('employeesTable'), emptyState = document.getElementById('employeeEmptyState');
+    const tbody = document.getElementById('employeesTable');
     if (!tbody) return;
+    const emptyState = document.getElementById('employeeEmptyState');
     const paginatedEmployees = getPaginatedEmployees(), filteredCount = getFilteredAndSortedEmployees().length;
     if (filteredCount === 0) { if (emptyState) emptyState.classList.remove('hidden'); tbody.innerHTML = ''; renderEmployeePagination(); return; }
     if (emptyState) emptyState.classList.add('hidden');
@@ -632,7 +644,8 @@ function renderEmployeesTable() {
 }
 
 function renderEmployeePagination() {
-    const container = document.getElementById('employeePaginationControls'), info = document.getElementById('employeePaginationInfo');
+    const container = document.getElementById('employeePaginationControls');
+    const info = document.getElementById('employeePaginationInfo');
     if (!container) return;
     const totalItems = getFilteredAndSortedEmployees().length, totalPages = getEmployeeTotalPages();
     const startItem = totalItems === 0 ? 0 : (employeeCurrentPage - 1) * employeeItemsPerPage + 1, endItem = Math.min(employeeCurrentPage * employeeItemsPerPage, totalItems);
@@ -646,7 +659,8 @@ function renderEmployeePagination() {
 }
 
 function changeEmployeePage(page) { const totalPages = getEmployeeTotalPages(); if (page < 1 || page > totalPages) return; employeeCurrentPage = page; renderEmployeesTable(); }
-function changeEmployeeItemsPerPage() { const select = document.getElementById('employeeItemsPerPage'); if (select) { employeeItemsPerPage = parseInt(select.value); employeeCurrentPage = 1; localStorage.setItem('employeeItemsPerPage', employeeItemsPerPage); renderEmployeesTable(); } }
+function changeEmployeeItemsPerPage() { const select = document.getElementById('employeeItemsPerPage'); if (select) { employeeItemsPerPage = parseInt(select.value); employeeCurrentPage = 1; safeSetItem('employeeItemsPerPage', employeeItemsPerPage); renderEmployeesTable(); } }
+
 function setupEmployeeListeners() {
     const searchInput = document.getElementById('employeeSearchInput');
     if (searchInput) searchInput.addEventListener('input', (e) => { employeeSearchTerm = e.target.value; employeeCurrentPage = 1; renderEmployeesTable(); });
@@ -655,54 +669,146 @@ function setupEmployeeListeners() {
 }
 
 // ============= PRODUCT CRUD =============
-function openProductModal() { document.getElementById('modalTitle').textContent = 'Add New Product'; document.getElementById('submitBtnText').textContent = 'Add Product'; document.getElementById('productId').value = ''; document.getElementById('productForm').reset(); openModal('productModal'); }
-function openEditModal(productId) { const product = state.products.find(p => p.id === productId); if (!product) return; document.getElementById('modalTitle').textContent = 'Edit Product'; document.getElementById('submitBtnText').textContent = 'Update Product'; document.getElementById('productId').value = product.id; document.getElementById('prodName').value = product.name; document.getElementById('prodCategory').value = product.category; document.getElementById('prodPrice').value = product.price; document.getElementById('prodStock').value = product.stock; document.getElementById('prodDescription').value = product.description || ''; openModal('productModal'); }
-function openDeleteModal(productId) { const product = state.products.find(p => p.id === productId); if (!product) return; state.productToDelete = productId; document.getElementById('deleteMessage').textContent = `Delete "${product.name}"?`; openModal('deleteModal'); }
-function confirmDelete() { if (state.productToDelete) { state.products = state.products.filter(p => p.id !== state.productToDelete); localStorage.setItem('products', JSON.stringify(state.products)); const totalPages = getProductTotalPages(); if (state.productCurrentPage > totalPages && totalPages > 0) state.productCurrentPage = totalPages; renderProductsTable(); updateDashboard(); renderAllCharts(); showNotification('Product deleted!', 'error'); closeModal('deleteModal'); state.productToDelete = null; } }
-
-document.getElementById('productForm')?.addEventListener('submit', function(e) {
-    e.preventDefault();
-    const productId = document.getElementById('productId').value;
-    const productData = { name: document.getElementById('prodName').value, category: document.getElementById('prodCategory').value, price: parseFloat(document.getElementById('prodPrice').value), stock: parseInt(document.getElementById('prodStock').value), description: document.getElementById('prodDescription').value || '' };
-    if (productId) {
-        const index = state.products.findIndex(p => p.id === parseInt(productId));
-        if (index !== -1) { state.products[index] = { ...state.products[index], ...productData }; showNotification('Product updated!', 'success'); }
-    } else {
-        const newId = Math.max(...state.products.map(p => p.id), 0) + 1;
-        state.products.push({ id: newId, ...productData });
-        showNotification('Product added!', 'success');
+function openProductModal() {
+    const t = document.getElementById('modalTitle'); if (t) t.textContent = 'Add New Product';
+    const b = document.getElementById('submitBtnText'); if (b) b.textContent = 'Add Product';
+    const idEl = document.getElementById('productId'); if (idEl) idEl.value = '';
+    const form = document.getElementById('productForm'); if (form) form.reset();
+    openModal('productModal');
+}
+function openEditModal(productId) {
+    const product = state.products.find(p => p.id === productId);
+    if (!product) return;
+    const t = document.getElementById('modalTitle'); if (t) t.textContent = 'Edit Product';
+    const b = document.getElementById('submitBtnText'); if (b) b.textContent = 'Update Product';
+    const idEl = document.getElementById('productId'); if (idEl) idEl.value = product.id;
+    const n = document.getElementById('prodName'); if (n) n.value = product.name;
+    const c = document.getElementById('prodCategory'); if (c) c.value = product.category;
+    const p = document.getElementById('prodPrice'); if (p) p.value = product.price;
+    const s = document.getElementById('prodStock'); if (s) s.value = product.stock;
+    const d = document.getElementById('prodDescription'); if (d) d.value = product.description || '';
+    openModal('productModal');
+}
+function openDeleteModal(productId) {
+    const product = state.products.find(p => p.id === productId);
+    if (!product) return;
+    state.productToDelete = productId;
+    const msg = document.getElementById('deleteMessage'); if (msg) msg.textContent = `Delete "${product.name}"?`;
+    openModal('deleteModal');
+}
+function confirmDelete() {
+    if (state.productToDelete) {
+        state.products = state.products.filter(p => p.id !== state.productToDelete);
+        safeSetItem('products', JSON.stringify(state.products));
+        const totalPages = getProductTotalPages();
+        if (state.productCurrentPage > totalPages && totalPages > 0) state.productCurrentPage = totalPages;
+        renderProductsTable();
+        updateDashboard();
+        renderAllCharts();
+        showNotification('Product deleted!', 'error');
+        closeModal('deleteModal');
+        state.productToDelete = null;
     }
-    localStorage.setItem('products', JSON.stringify(state.products));
-    updateDashboard();
-    renderAllCharts();
-    renderProductsTable();
-    closeModal('productModal');
-});
+}
+
+const productFormEl = document.getElementById('productForm');
+if (productFormEl) {
+    productFormEl.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const productId = document.getElementById('productId').value;
+        const productData = {
+            name: document.getElementById('prodName').value,
+            category: document.getElementById('prodCategory').value,
+            price: parseFloat(document.getElementById('prodPrice').value),
+            stock: parseInt(document.getElementById('prodStock').value),
+            description: document.getElementById('prodDescription').value || ''
+        };
+        if (productId) {
+            const index = state.products.findIndex(p => p.id === parseInt(productId));
+            if (index !== -1) { state.products[index] = { ...state.products[index], ...productData }; showNotification('Product updated!', 'success'); }
+        } else {
+            const newId = Math.max(...state.products.map(p => p.id), 0) + 1;
+            state.products.push({ id: newId, ...productData });
+            showNotification('Product added!', 'success');
+        }
+        safeSetItem('products', JSON.stringify(state.products));
+        updateDashboard();
+        renderAllCharts();
+        renderProductsTable();
+        closeModal('productModal');
+    });
+}
 
 // ============= EMPLOYEE CRUD =============
-function openEmployeeModal() { document.getElementById('employeeModalTitle').textContent = 'Add New Employee'; document.getElementById('employeeSubmitBtnText').textContent = 'Save Employee'; document.getElementById('employeeId').value = ''; document.getElementById('employeeForm').reset(); openModal('employeeModal'); }
-function openEditEmployeeModal(employeeId) { const emp = state.employees.find(e => e.id === employeeId); if (!emp) return; document.getElementById('employeeModalTitle').textContent = 'Edit Employee'; document.getElementById('employeeSubmitBtnText').textContent = 'Update Employee'; document.getElementById('employeeId').value = emp.id; document.getElementById('empName').value = emp.name; document.getElementById('empPosition').value = emp.position; document.getElementById('empDepartment').value = emp.department; document.getElementById('empEmail').value = emp.email; document.getElementById('empStatus').value = emp.status; openModal('employeeModal'); }
-function openDeleteEmployeeModal(employeeId) { const emp = state.employees.find(e => e.id === employeeId); if (!emp) return; employeeToDelete = employeeId; document.getElementById('deleteEmployeeMessage').textContent = `Delete "${emp.name}"?`; openModal('deleteEmployeeModal'); }
-function confirmDeleteEmployee() { if (employeeToDelete) { state.employees = state.employees.filter(e => e.id !== employeeToDelete); localStorage.setItem('employees', JSON.stringify(state.employees)); const totalPages = getEmployeeTotalPages(); if (employeeCurrentPage > totalPages && totalPages > 0) employeeCurrentPage = totalPages; renderEmployeesTable(); updateDashboard(); renderAllCharts(); showNotification('Employee deleted!', 'error'); closeModal('deleteEmployeeModal'); employeeToDelete = null; } }
-
-document.getElementById('employeeForm')?.addEventListener('submit', function(e) {
-    e.preventDefault();
-    const employeeId = document.getElementById('employeeId').value;
-    const employeeData = { name: document.getElementById('empName').value, position: document.getElementById('empPosition').value, department: document.getElementById('empDepartment').value, email: document.getElementById('empEmail').value, status: document.getElementById('empStatus').value };
-    if (employeeId) {
-        const index = state.employees.findIndex(e => e.id === parseInt(employeeId));
-        if (index !== -1) { state.employees[index] = { ...state.employees[index], ...employeeData }; showNotification('Employee updated!', 'success'); }
-    } else {
-        const newId = Math.max(...state.employees.map(e => e.id), 0) + 1;
-        state.employees.push({ id: newId, ...employeeData });
-        showNotification('Employee added!', 'success');
+function openEmployeeModal() {
+    const t = document.getElementById('employeeModalTitle'); if (t) t.textContent = 'Add New Employee';
+    const b = document.getElementById('employeeSubmitBtnText'); if (b) b.textContent = 'Save Employee';
+    const idEl = document.getElementById('employeeId'); if (idEl) idEl.value = '';
+    const form = document.getElementById('employeeForm'); if (form) form.reset();
+    openModal('employeeModal');
+}
+function openEditEmployeeModal(employeeId) {
+    const emp = state.employees.find(e => e.id === employeeId);
+    if (!emp) return;
+    const t = document.getElementById('employeeModalTitle'); if (t) t.textContent = 'Edit Employee';
+    const b = document.getElementById('employeeSubmitBtnText'); if (b) b.textContent = 'Update Employee';
+    const idEl = document.getElementById('employeeId'); if (idEl) idEl.value = emp.id;
+    const n = document.getElementById('empName'); if (n) n.value = emp.name;
+    const p = document.getElementById('empPosition'); if (p) p.value = emp.position;
+    const d = document.getElementById('empDepartment'); if (d) d.value = emp.department;
+    const e = document.getElementById('empEmail'); if (e) e.value = emp.email;
+    const s = document.getElementById('empStatus'); if (s) s.value = emp.status;
+    openModal('employeeModal');
+}
+function openDeleteEmployeeModal(employeeId) {
+    const emp = state.employees.find(e => e.id === employeeId);
+    if (!emp) return;
+    employeeToDelete = employeeId;
+    const msg = document.getElementById('deleteEmployeeMessage'); if (msg) msg.textContent = `Delete "${emp.name}"?`;
+    openModal('deleteEmployeeModal');
+}
+function confirmDeleteEmployee() {
+    if (employeeToDelete) {
+        state.employees = state.employees.filter(e => e.id !== employeeToDelete);
+        safeSetItem('employees', JSON.stringify(state.employees));
+        const totalPages = getEmployeeTotalPages();
+        if (employeeCurrentPage > totalPages && totalPages > 0) employeeCurrentPage = totalPages;
+        renderEmployeesTable();
+        updateDashboard();
+        renderAllCharts();
+        showNotification('Employee deleted!', 'error');
+        closeModal('deleteEmployeeModal');
+        employeeToDelete = null;
     }
-    localStorage.setItem('employees', JSON.stringify(state.employees));
-    updateDashboard();
-    renderAllCharts();
-    renderEmployeesTable();
-    closeModal('employeeModal');
-});
+}
+
+const employeeFormEl = document.getElementById('employeeForm');
+if (employeeFormEl) {
+    employeeFormEl.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const employeeId = document.getElementById('employeeId').value;
+        const employeeData = {
+            name: document.getElementById('empName').value,
+            position: document.getElementById('empPosition').value,
+            department: document.getElementById('empDepartment').value,
+            email: document.getElementById('empEmail').value,
+            status: document.getElementById('empStatus').value
+        };
+        if (employeeId) {
+            const index = state.employees.findIndex(e => e.id === parseInt(employeeId));
+            if (index !== -1) { state.employees[index] = { ...state.employees[index], ...employeeData }; showNotification('Employee updated!', 'success'); }
+        } else {
+            const newId = Math.max(...state.employees.map(e => e.id), 0) + 1;
+            state.employees.push({ id: newId, ...employeeData });
+            showNotification('Employee added!', 'success');
+        }
+        safeSetItem('employees', JSON.stringify(state.employees));
+        updateDashboard();
+        renderAllCharts();
+        renderEmployeesTable();
+        closeModal('employeeModal');
+    });
+}
 
 // ============= HELPER FUNCTIONS =============
 function getStockBadgeClass(stock) {
@@ -712,7 +818,15 @@ function getStockBadgeClass(stock) {
     return 'bg-green-100 text-green-800';
 }
 
-function escapeHtml(str) { if (!str) return ''; return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 function openModal(modalId) { const modal = document.getElementById(modalId); if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); } }
 function closeModal(modalId) { const modal = document.getElementById(modalId); if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); } }
@@ -720,7 +834,7 @@ function closeModal(modalId) { const modal = document.getElementById(modalId); i
 function showNotification(message, type = 'success') {
     const notification = document.createElement('div');
     notification.className = `fixed top-20 right-6 z-50 px-4 py-3 rounded-lg shadow-lg transform transition-all duration-300 ${type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500'} text-white`;
-    notification.innerHTML = `<div class="flex items-center"><i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'} mr-2"></i><span>${message}</span></div>`;
+    notification.innerHTML = `<div class="flex items-center"><i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'} mr-2"></i><span>${escapeHtml(message)}</span></div>`;
     document.body.appendChild(notification);
     setTimeout(() => notification.style.transform = 'translateX(0)', 10);
     setTimeout(() => { notification.style.transform = 'translateX(400px)'; setTimeout(() => notification.remove(), 300); }, 3000);
@@ -729,8 +843,24 @@ function showNotification(message, type = 'success') {
 // ============= INITIALIZATION =============
 document.addEventListener('DOMContentLoaded', () => {
     loadData();
-    setupEmployeeListeners();
-    updateSortIcons();
-    updateEmployeeSortIcons();
-    console.log('Lab 13 - Dashboard Analytics with Charts initialized!');
+
+    // Employees page
+    if (document.getElementById('employeesTable')) {
+        setupEmployeeListeners();
+        updateEmployeeSortIcons();
+        renderEmployeesTable();
+    }
+
+    // Products page
+    if (document.getElementById('productsTable')) {
+        updateSortIcons();
+        renderProductsTable();
+    }
+
+    // Dashboard page
+    if (document.getElementById('categoryChart')) {
+        renderAllCharts();
+    }
+
+    console.log('Dashboard initialized!');
 });
